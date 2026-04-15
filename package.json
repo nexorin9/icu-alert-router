@@ -1,0 +1,36 @@
+{
+  "name": "icu-alert-router",
+  "version": "1.0.0",
+  "description": "ICU设备告警路由大屏 - 轻量边缘程序监听ICU监护仪、呼吸机、输液泵的告警事件流，用状态机驱动告警路由与升级逻辑",
+  "type": "module",
+  "main": "dist/app.js",
+  "scripts": {
+    "dev": "tsx src/app.ts",
+    "build": "tsc",
+    "start": "node dist/app.js",
+    "cli": "node dist/cli/index.js",
+    "test": "vitest"
+  },
+  "keywords": [
+    "icu",
+    "alert",
+    "monitoring",
+    "websocket",
+    "echarts"
+  ],
+  "author": "",
+  "license": "MIT",
+  "dependencies": {
+    "commander": "^12.1.0",
+    "echarts": "^5.5.1",
+    "ws": "^8.18.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.13.10",
+    "@types/ws": "^8.5.14",
+    "ts-node": "^10.9.2",
+    "tsx": "^4.21.0",
+    "typescript": "^5.7.3",
+    "vitest": "^3.0.8"
+  }
+}

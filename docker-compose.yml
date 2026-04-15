@@ -1,0 +1,24 @@
+# ICU Alert Router - Docker Compose Configuration
+# Version: '3.8' for Docker Compose file format version
+
+services:
+  icu-alert-router:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: icu-alert-router
+    ports:
+      - "${PORT:-8080}:8080"
+    environment:
+      - PORT=${PORT:-8080}
+      - EVENT_INTERVAL=${EVENT_INTERVAL:-5000}
+    restart: unless-stopped
+    volumes:
+      # Mount dashboard directory for development hot-reload potential
+      - ./src/dashboard:/app/src/dashboard:ro
+    networks:
+      - icu-network
+
+networks:
+  icu-network:
+    driver: bridge

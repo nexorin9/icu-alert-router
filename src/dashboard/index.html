@@ -1,0 +1,1274 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ICU 设备告警路由大屏</title>
+  <script src="https://cdn.jsdelivr.net/npm/echarts@5.4.3/dist/echarts.min.js"></script>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    :root {
+      --bg-primary: #0a1628;
+      --bg-secondary: #122036;
+      --bg-card: #1a2d47;
+      --text-primary: #e8f4ff;
+      --text-secondary: #8ba3c7;
+      --alert-critical: #ff3b3b;
+      --alert-serious: #ff9f43;
+      --alert-normal: #feca57;
+      --alert-normal-status: #2ed573;
+      --border-color: #2d4a6f;
+    }
+
+    body {
+      font-family: 'Microsoft YaHei', 'PingFang SC', sans-serif;
+      background: var(--bg-primary);
+      color: var(--text-primary);
+      min-width: 1920px;
+      min-height: 1080px;
+      overflow-x: auto;
+    }
+
+    .header {
+      background: var(--bg-secondary);
+      padding: 16px 32px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 2px solid var(--border-color);
+    }
+
+    .header h1 {
+      font-size: 28px;
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+
+    .header-info {
+      display: flex;
+      gap: 32px;
+      align-items: center;
+    }
+
+    .clock {
+      font-size: 24px;
+      font-family: 'Courier New', monospace;
+      color: var(--text-secondary);
+    }
+
+    .connection-status {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 16px;
+    }
+
+    .status-dot {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      background: #ff3b3b;
+    }
+
+    .status-dot.connected {
+      background: #2ed573;
+      box-shadow: 0 0 8px #2ed573;
+    }
+
+    .main-container {
+      display: grid;
+      grid-template-columns: 350px 1fr 400px;
+      gap: 16px;
+      padding: 16px;
+      height: calc(100vh - 100px);
+    }
+
+    .panel {
+      background: var(--bg-card);
+      border-radius: 8px;
+      border: 1px solid var(--border-color);
+      overflow: hidden;
+    }
+
+    .panel-header {
+      background: var(--bg-secondary);
+      padding: 12px 16px;
+      font-size: 18px;
+      font-weight: 600;
+      border-bottom: 1px solid var(--border-color);
+    }
+
+    .alert-list-panel {
+      display: flex;
+      flex-direction: column;
+      max-height: 100%;
+    }
+
+    .alert-list {
+      flex: 1;
+      overflow-y: auto;
+      padding: 8px;
+    }
+
+    .alert-item {
+      background: var(--bg-secondary);
+      border-radius: 6px;
+      padding: 12px;
+      margin-bottom: 8px;
+      border-left: 4px solid;
+      cursor: pointer;
+      transition: transform 0.1s;
+    }
+
+    .alert-item:hover {
+      transform: translateX(4px);
+    }
+
+    .alert-item.critical {
+      border-left-color: var(--alert-critical);
+    }
+
+    .alert-item.serious {
+      border-left-color: var(--alert-serious);
+    }
+
+    .alert-item.normal {
+      border-left-color: var(--alert-normal);
+    }
+
+    .alert-item-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 6px;
+    }
+
+    .alert-level {
+      font-size: 12px;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: 4px;
+      text-transform: uppercase;
+    }
+
+    .alert-level.critical {
+      background: rgba(255, 59, 59, 0.2);
+      color: var(--alert-critical);
+    }
+
+    .alert-level.serious {
+      background: rgba(255, 159, 67, 0.2);
+      color: var(--alert-serious);
+    }
+
+    .alert-level.normal {
+      background: rgba(254, 202, 87, 0.2);
+      color: var(--alert-normal);
+    }
+
+    .alert-time {
+      font-size: 12px;
+      color: var(--text-secondary);
+    }
+
+    .alert-content {
+      font-size: 14px;
+      color: var(--text-primary);
+      margin-bottom: 4px;
+    }
+
+    .alert-meta {
+      font-size: 12px;
+      color: var(--text-secondary);
+    }
+
+    .floor-map-panel {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .floor-map-container {
+      flex: 1;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 24px;
+    }
+
+    .floor-title {
+      font-size: 16px;
+      color: var(--text-secondary);
+      text-align: center;
+      margin-bottom: 8px;
+    }
+
+    #floorChart {
+      flex: 1;
+      min-height: 300px;
+    }
+
+    .floor-legend {
+      display: flex;
+      justify-content: center;
+      gap: 24px;
+      padding: 12px;
+      background: var(--bg-secondary);
+      border-radius: 6px;
+    }
+
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 14px;
+    }
+
+    .legend-dot {
+      width: 16px;
+      height: 16px;
+      border-radius: 4px;
+    }
+
+    .legend-dot.critical { background: var(--alert-critical); }
+    .legend-dot.serious { background: var(--alert-serious); }
+    .legend-dot.normal { background: var(--alert-normal); }
+    .legend-dot.muted { background: #6c757d; }
+    .legend-dot.normal-status { background: var(--alert-normal-status); }
+
+    .detail-panel {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .detail-content {
+      flex: 1;
+      padding: 16px;
+      overflow-y: auto;
+    }
+
+    .detail-empty {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      height: 200px;
+      color: var(--text-secondary);
+    }
+
+    .detail-empty-icon {
+      font-size: 48px;
+      margin-bottom: 16px;
+      opacity: 0.5;
+    }
+
+    .bed-detail {
+      display: none;
+    }
+
+    .bed-detail.active {
+      display: block;
+    }
+
+    .detail-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 16px;
+    }
+
+    .detail-bed-id {
+      font-size: 24px;
+      font-weight: 600;
+    }
+
+    .detail-close {
+      background: transparent;
+      border: 1px solid var(--border-color);
+      color: var(--text-secondary);
+      width: 32px;
+      height: 32px;
+      border-radius: 4px;
+      cursor: pointer;
+      font-size: 18px;
+    }
+
+    .detail-close:hover {
+      background: var(--bg-secondary);
+      color: var(--text-primary);
+    }
+
+    .detail-section {
+      margin-bottom: 16px;
+    }
+
+    .detail-section-title {
+      font-size: 14px;
+      color: var(--text-secondary);
+      margin-bottom: 8px;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+    }
+
+    .detail-row {
+      display: flex;
+      justify-content: space-between;
+      padding: 8px 0;
+      border-bottom: 1px solid var(--border-color);
+    }
+
+    .detail-label {
+      color: var(--text-secondary);
+    }
+
+    .detail-value {
+      font-weight: 500;
+    }
+
+    .detail-actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-top: 16px;
+    }
+
+    .action-btn {
+      padding: 12px 16px;
+      border: none;
+      border-radius: 6px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: opacity 0.2s;
+    }
+
+    .action-btn:hover {
+      opacity: 0.85;
+    }
+
+    .action-btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    .action-btn.confirm {
+      background: #3498db;
+      color: white;
+    }
+
+    .action-btn.mute {
+      background: #6c757d;
+      color: white;
+    }
+
+    .action-btn.resolve {
+      background: #2ed573;
+      color: white;
+    }
+
+    .action-btn.escalate {
+      background: #e74c3c;
+      color: white;
+    }
+
+    .footer {
+      background: var(--bg-secondary);
+      padding: 12px 32px;
+      display: flex;
+      justify-content: space-around;
+      border-top: 2px solid var(--border-color);
+    }
+
+    .stat-card {
+      text-align: center;
+      padding: 8px 24px;
+    }
+
+    .stat-value {
+      font-size: 32px;
+      font-weight: 700;
+    }
+
+    .stat-label {
+      font-size: 14px;
+      color: var(--text-secondary);
+      margin-top: 4px;
+    }
+
+    .stat-card.total .stat-value { color: var(--text-primary); }
+    .stat-card.active .stat-value { color: var(--alert-normal); }
+    .stat-card.escalated .stat-value { color: var(--alert-critical); }
+    .stat-card.muted .stat-value { color: #6c757d; }
+    .stat-card.resolved .stat-value { color: var(--alert-normal-status); }
+
+    .no-data {
+      text-align: center;
+      padding: 40px;
+      color: var(--text-secondary);
+    }
+
+    .filter-buttons {
+      display: flex;
+      gap: 6px;
+      margin-left: auto;
+    }
+
+    .filter-btn {
+      padding: 4px 10px;
+      border: 1px solid var(--border-color);
+      background: var(--bg-secondary);
+      color: var(--text-secondary);
+      border-radius: 4px;
+      font-size: 12px;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    .filter-btn:hover {
+      background: var(--bg-card);
+      color: var(--text-primary);
+    }
+
+    .filter-btn.active {
+      background: var(--alert-normal);
+      color: #1a1a1a;
+      border-color: var(--alert-normal);
+      font-weight: 600;
+    }
+
+    .filter-btn.critical.active {
+      background: var(--alert-critical);
+      color: white;
+      border-color: var(--alert-critical);
+    }
+
+    .filter-btn.serious.active {
+      background: var(--alert-serious);
+      color: white;
+      border-color: var(--alert-serious);
+    }
+
+    .filter-btn.normal.active {
+      background: var(--alert-normal);
+      color: #1a1a1a;
+      border-color: var(--alert-normal);
+    }
+
+    .trend-chart-container {
+      border-top: 1px solid var(--border-color);
+      padding: 8px;
+      background: var(--bg-secondary);
+    }
+
+    .trend-chart-title {
+      font-size: 12px;
+      color: var(--text-secondary);
+      margin-bottom: 4px;
+      text-align: center;
+    }
+
+    /* ============ 响应式：1280px 以下紧凑模式 ============ */
+    @media (max-width: 1280px) {
+      body {
+        min-width: 1280px;
+        min-height: 800px;
+      }
+
+      .header {
+        padding: 12px 20px;
+      }
+
+      .header h1 {
+        font-size: 22px;
+      }
+
+      .header-info {
+        gap: 20px;
+      }
+
+      .clock {
+        font-size: 20px;
+      }
+
+      .main-container {
+        grid-template-columns: 280px 1fr 320px;
+        gap: 12px;
+        padding: 12px;
+        height: calc(100vh - 90px);
+      }
+
+      .panel-header {
+        padding: 10px 12px;
+        font-size: 16px;
+      }
+
+      .alert-item {
+        padding: 10px;
+        margin-bottom: 6px;
+      }
+
+      .alert-content {
+        font-size: 13px;
+      }
+
+      .floor-map-container {
+        padding: 12px;
+        gap: 16px;
+      }
+
+      .floor-title {
+        font-size: 14px;
+      }
+
+      #floorChart1, #floorChart2 {
+        height: 160px !important;
+      }
+
+      .floor-legend {
+        gap: 16px;
+        padding: 10px;
+        flex-wrap: wrap;
+      }
+
+      .legend-item {
+        font-size: 12px;
+      }
+
+      .legend-dot {
+        width: 14px;
+        height: 14px;
+      }
+
+      .detail-content {
+        padding: 12px;
+      }
+
+      .detail-bed-id {
+        font-size: 20px;
+      }
+
+      .action-btn {
+        padding: 10px 12px;
+        font-size: 13px;
+      }
+
+      .footer {
+        padding: 10px 20px;
+      }
+
+      .stat-card {
+        padding: 6px 16px;
+      }
+
+      .stat-value {
+        font-size: 26px;
+      }
+
+      .stat-label {
+        font-size: 12px;
+      }
+
+      .trend-chart-container {
+        padding: 6px;
+      }
+
+      .trend-chart-title {
+        font-size: 11px;
+      }
+
+      #trendChart {
+        height: 100px !important;
+      }
+
+      .filter-btn {
+        padding: 3px 8px;
+        font-size: 11px;
+      }
+
+      .filter-buttons {
+        gap: 4px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header class="header">
+    <h1>🏥 ICU 设备告警路由大屏</h1>
+    <div class="header-info">
+      <div class="clock" id="clock">--:--:--</div>
+      <div class="connection-status">
+        <div class="status-dot" id="wsStatus"></div>
+        <span id="wsStatusText">未连接</span>
+      </div>
+    </div>
+  </header>
+
+  <main class="main-container">
+    <section class="panel alert-list-panel">
+      <div class="panel-header">
+        <span>实时告警列表</span>
+        <div class="filter-buttons">
+          <button class="filter-btn active" data-filter="ALL" onclick="setAlertFilter('ALL')">全部</button>
+          <button class="filter-btn critical" data-filter="CRITICAL" onclick="setAlertFilter('CRITICAL')">危急</button>
+          <button class="filter-btn serious" data-filter="SERIOUS" onclick="setAlertFilter('SERIOUS')">严重</button>
+          <button class="filter-btn normal" data-filter="NORMAL" onclick="setAlertFilter('NORMAL')">普通</button>
+        </div>
+      </div>
+      <div class="alert-list" id="alertList">
+        <div class="no-data">暂无告警数据</div>
+      </div>
+      <div class="trend-chart-container">
+        <div class="trend-chart-title">近6小时告警趋势</div>
+        <div id="trendChart" style="height: 120px;"></div>
+      </div>
+    </section>
+
+    <section class="panel floor-map-panel">
+      <div class="panel-header">ICU 床位平面图</div>
+      <div class="floor-map-container">
+        <div class="floor-title">ICU 一病室（8床）</div>
+        <div id="floorChart1" style="height: 200px;"></div>
+        <div class="floor-title">ICU 二病室（8床）</div>
+        <div id="floorChart2" style="height: 200px;"></div>
+        <div class="floor-legend">
+          <div class="legend-item">
+            <div class="legend-dot critical"></div>
+            <span>危急</span>
+          </div>
+          <div class="legend-item">
+            <div class="legend-dot serious"></div>
+            <span>严重</span>
+          </div>
+          <div class="legend-item">
+            <div class="legend-dot normal"></div>
+            <span>普通</span>
+          </div>
+          <div class="legend-item">
+            <div class="legend-dot muted"></div>
+            <span>已静音</span>
+          </div>
+          <div class="legend-item">
+            <div class="legend-dot normal-status"></div>
+            <span>正常</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel detail-panel">
+      <div class="panel-header">告警详情</div>
+      <div class="detail-content">
+        <div class="detail-empty" id="detailEmpty">
+          <div class="detail-empty-icon">📋</div>
+          <div>点击床位查看详情</div>
+        </div>
+        <div class="bed-detail" id="bedDetail">
+          <div class="detail-header">
+            <div class="detail-bed-id" id="detailBedId">--</div>
+            <button class="detail-close" onclick="closeDetail()">×</button>
+          </div>
+          <div class="detail-section">
+            <div class="detail-section-title">基本信息</div>
+            <div class="detail-row">
+              <span class="detail-label">设备类型</span>
+              <span class="detail-value" id="detailEquipType">--</span>
+            </div>
+            <div class="detail-row">
+              <span class="detail-label">设备ID</span>
+              <span class="detail-value" id="detailEquipId">--</span>
+            </div>
+            <div class="detail-row">
+              <span class="detail-label">触发时间</span>
+              <span class="detail-value" id="detailTime">--</span>
+            </div>
+          </div>
+          <div class="detail-section">
+            <div class="detail-section-title">告警信息</div>
+            <div class="detail-row">
+              <span class="detail-label">告警内容</span>
+              <span class="detail-value" id="detailContent">--</span>
+            </div>
+            <div class="detail-row">
+              <span class="detail-label">告警级别</span>
+              <span class="detail-value" id="detailLevel">--</span>
+            </div>
+            <div class="detail-row">
+              <span class="detail-label">状态</span>
+              <span class="detail-value" id="detailStatus">--</span>
+            </div>
+          </div>
+          <div class="detail-actions">
+            <button class="action-btn confirm" id="btnConfirm" onclick="doAction('confirm')">确认</button>
+            <button class="action-btn mute" id="btnMute" onclick="doAction('mute')">静音</button>
+            <button class="action-btn resolve" id="btnResolve" onclick="doAction('resolve')">解决</button>
+            <button class="action-btn escalate" id="btnEscalate" onclick="doAction('escalate')">升级</button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="stat-card total">
+      <div class="stat-value" id="statTotal">0</div>
+      <div class="stat-label">总告警</div>
+    </div>
+    <div class="stat-card active">
+      <div class="stat-value" id="statActive">0</div>
+      <div class="stat-label">活跃</div>
+    </div>
+    <div class="stat-card escalated">
+      <div class="stat-value" id="statEscalated">0</div>
+      <div class="stat-label">升级中</div>
+    </div>
+    <div class="stat-card muted">
+      <div class="stat-value" id="statMuted">0</div>
+      <div class="stat-label">已静音</div>
+    </div>
+    <div class="stat-card resolved">
+      <div class="stat-value" id="statResolved">0</div>
+      <div class="stat-label">已解决</div>
+    </div>
+  </footer>
+
+  <script>
+    // ============ 配置 ============
+    const WS_URL = 'ws://localhost:8080';
+    const ROOMS = [
+      { id: 'ICU-ROOM-1', name: 'ICU 一病室', beds: 8 },
+      { id: 'ICU-ROOM-2', name: 'ICU 二病室', beds: 8 }
+    ];
+
+    // ============ 状态 ============
+    let ws = null;
+    let alerts = [];
+    let alertStats = { total: 0, active: 0, escalated: 0, muted: 0, resolved: 0, byLevel: { critical: 0, serious: 0, normal: 0 } };
+    let selectedAlertId = null;
+    let floorChart1 = null;
+    let floorChart2 = null;
+    let trendChart = null;
+    let currentFilter = 'ALL';
+    let allAlerts = []; // 保留所有历史告警用于趋势统计
+
+    // ============ 工具函数 ============
+    function formatTime(timestamp) {
+      const d = new Date(timestamp);
+      return d.toLocaleTimeString('zh-CN', { hour12: false });
+    }
+
+    function formatDateTime(timestamp) {
+      const d = new Date(timestamp);
+      return d.toLocaleString('zh-CN', { hour12: false });
+    }
+
+    function getLevelText(level) {
+      const map = { CRITICAL: '危急', SERIOUS: '严重', NORMAL: '普通' };
+      return map[level] || level;
+    }
+
+    function getStatusText(status) {
+      const map = { TRIGGERED: '触发', CONFIRMED: '已确认', MUTED: '已静音', RESOLVED: '已解决', ESCALATED: '已升级' };
+      return map[status] || status;
+    }
+
+    function getEquipTypeText(type) {
+      const map = { MONITOR: '监护仪', VENTILATOR: '呼吸机', INFUSION_PUMP: '输液泵' };
+      return map[type] || type;
+    }
+
+    function getBedColor(alert) {
+      if (!alert || alert.status === 'RESOLVED') return '#2ed573';
+      if (alert.status === 'MUTED') return '#6c757d';
+      if (alert.alertLevel === 'CRITICAL' || alert.status === 'ESCALATED') return '#ff3b3b';
+      if (alert.alertLevel === 'SERIOUS') return '#ff9f43';
+      return '#feca57';
+    }
+
+    function getLevelClass(level) {
+      return level.toLowerCase();
+    }
+
+    // ============ WebSocket ============
+    function connectWS() {
+      try {
+        ws = new WebSocket(WS_URL);
+
+        ws.onopen = () => {
+          document.getElementById('wsStatus').classList.add('connected');
+          document.getElementById('wsStatusText').textContent = '已连接';
+          console.log('[WS] Connected to', WS_URL);
+        };
+
+        ws.onclose = () => {
+          document.getElementById('wsStatus').classList.remove('connected');
+          document.getElementById('wsStatusText').textContent = '连接断开';
+          console.log('[WS] Disconnected, reconnecting in 3s...');
+          setTimeout(connectWS, 3000);
+        };
+
+        ws.onerror = (err) => {
+          console.error('[WS] Error:', err);
+        };
+
+        ws.onmessage = (event) => {
+          try {
+            const msg = JSON.parse(event.data);
+            handleMessage(msg);
+          } catch (e) {
+            console.error('[WS] Failed to parse message:', e);
+          }
+        };
+      } catch (e) {
+        console.error('[WS] Connection failed:', e);
+        setTimeout(connectWS, 3000);
+      }
+    }
+
+    function handleMessage(msg) {
+      switch (msg.type) {
+        case 'alert_created':
+          alerts.unshift(msg.payload);
+          if (alerts.length > 50) alerts.pop();
+          allAlerts.unshift(msg.payload); // 保留全部用于趋势统计
+          if (allAlerts.length > 200) allAlerts.pop();
+          renderAlertList();
+          updateFloorCharts();
+          updateTrendChart();
+          break;
+
+        case 'alert_escalated':
+        case 'alert_confirmed':
+        case 'alert_muted':
+        case 'alert_resolved':
+          const idx = alerts.findIndex(a => a.alertId === msg.payload.alertId);
+          if (idx !== -1) {
+            alerts[idx] = msg.payload;
+            // also update in allAlerts
+            const allIdx = allAlerts.findIndex(a => a.alertId === msg.payload.alertId);
+            if (allIdx !== -1) allAlerts[allIdx] = msg.payload;
+            renderAlertList();
+            updateFloorCharts();
+            if (selectedAlertId === msg.payload.alertId) {
+              renderDetail(msg.payload);
+            }
+          }
+          break;
+
+        case 'stats_update':
+          alertStats = msg.payload;
+          renderStats();
+          updateFloorCharts();
+          break;
+      }
+    }
+
+    // ============ 告警级别筛选 ============
+    function setAlertFilter(level) {
+      currentFilter = level;
+      // 更新按钮状态
+      document.querySelectorAll('.filter-btn').forEach(btn => {
+        btn.classList.remove('active');
+        if (btn.dataset.filter === level) {
+          btn.classList.add('active');
+        }
+      });
+      renderAlertList();
+    }
+
+    function sendAction(action, alertId) {
+      if (ws && ws.readyState === WebSocket.OPEN) {
+        ws.send(JSON.stringify({
+          type: `alert_${action}`,
+          payload: { alertId }
+        }));
+      }
+    }
+
+    // ============ 渲染函数 ============
+    function renderAlertList() {
+      const container = document.getElementById('alertList');
+      // 根据筛选器过滤告警
+      const filtered = currentFilter === 'ALL'
+        ? alerts
+        : alerts.filter(a => a.alertLevel === currentFilter);
+
+      if (filtered.length === 0) {
+        container.innerHTML = '<div class="no-data">暂无告警数据</div>';
+        return;
+      }
+
+      container.innerHTML = filtered.slice(0, 50).map(alert => `
+        <div class="alert-item ${getLevelClass(alert.alertLevel)}" onclick="selectAlert('${alert.alertId}')">
+          <div class="alert-item-header">
+            <span class="alert-level ${getLevelClass(alert.alertLevel)}">${getLevelText(alert.alertLevel)}</span>
+            <span class="alert-time">${formatTime(alert.timestamp)}</span>
+          </div>
+          <div class="alert-content">${alert.alertContent}</div>
+          <div class="alert-meta">${alert.bedId} · ${getEquipTypeText(alert.equipmentType)} · ${getStatusText(alert.status)}</div>
+        </div>
+      `).join('');
+    }
+
+    function renderStats() {
+      document.getElementById('statTotal').textContent = alertStats.total || 0;
+      document.getElementById('statActive').textContent = alertStats.active || 0;
+      document.getElementById('statEscalated').textContent = alertStats.escalated || 0;
+      document.getElementById('statMuted').textContent = alertStats.muted || 0;
+      document.getElementById('statResolved').textContent = alertStats.resolved || 0;
+    }
+
+    function selectAlert(alertId) {
+      selectedAlertId = alertId;
+      const alert = alerts.find(a => a.alertId === alertId);
+      if (alert) {
+        renderDetail(alert);
+      }
+    }
+
+    function renderDetail(alert) {
+      document.getElementById('detailEmpty').style.display = 'none';
+      document.getElementById('bedDetail').classList.add('active');
+
+      document.getElementById('detailBedId').textContent = alert.bedId;
+      document.getElementById('detailEquipType').textContent = getEquipTypeText(alert.equipmentType);
+      document.getElementById('detailEquipId').textContent = alert.equipmentId;
+      document.getElementById('detailTime').textContent = formatDateTime(alert.timestamp);
+      document.getElementById('detailContent').textContent = alert.alertContent;
+      document.getElementById('detailLevel').textContent = getLevelText(alert.alertLevel);
+      document.getElementById('detailLevel').style.color = getBedColor(alert);
+      document.getElementById('detailStatus').textContent = getStatusText(alert.status);
+
+      // Update button states
+      const isResolved = alert.status === 'RESOLVED';
+      document.getElementById('btnConfirm').disabled = isResolved || alert.status === 'CONFIRMED';
+      document.getElementById('btnMute').disabled = isResolved || alert.status === 'MUTED';
+      document.getElementById('btnResolve').disabled = isResolved;
+      document.getElementById('btnEscalate').disabled = isResolved || alert.status === 'ESCALATED';
+    }
+
+    function closeDetail() {
+      selectedAlertId = null;
+      document.getElementById('detailEmpty').style.display = 'flex';
+      document.getElementById('bedDetail').classList.remove('active');
+    }
+
+    function doAction(action) {
+      if (selectedAlertId) {
+        sendAction(action, selectedAlertId);
+      }
+    }
+
+    // ============ ECharts 床位图 ============
+    function initFloorCharts() {
+      const chart1 = echarts.init(document.getElementById('floorChart1'));
+      const chart2 = echarts.init(document.getElementById('floorChart2'));
+
+      // 房间1: 8床，两行四列
+      const room1Data = generateBedData('ICU-ROOM-1', 8, chart1);
+      chart1.setOption({
+        tooltip: {
+          trigger: 'item',
+          formatter: function(params) {
+            const bed = params.data;
+            const alert = findAlertByBedId(bed.bedId);
+            if (!alert) return `<b>${bed.bedId}</b><br/>状态: 正常`;
+            return `<b>${bed.bedId}</b><br/>级别: ${getLevelText(alert.alertLevel)}<br/>状态: ${getStatusText(alert.status)}<br/>内容: ${alert.alertContent}`;
+          }
+        },
+        series: [{
+          type: 'scatter',
+          symbol: 'roundRect',
+          symbolSize: [70, 50],
+          data: room1Data,
+          label: {
+            show: true,
+            position: 'inside',
+            formatter: '{b}',
+            color: '#fff',
+            fontSize: 14,
+            fontWeight: 'bold'
+          },
+          itemStyle: {
+            color: function(params) { return params.data.color; },
+            borderColor: '#fff',
+            borderWidth: 2,
+            shadowBlur: 10,
+            shadowColor: 'rgba(0,0,0,0.3)'
+          }
+        }],
+        grid: {
+          left: '5%',
+          right: '5%',
+          top: '5%',
+          bottom: '5%',
+          containLabel: false
+        },
+        xAxis: {
+          type: 'value',
+          min: 0,
+          max: 4,
+          show: false
+        },
+        yAxis: {
+          type: 'value',
+          min: 0,
+          max: 2,
+          show: false
+        }
+      });
+
+      chart1.on('click', function(params) {
+        const alert = findAlertByBedId(params.data.bedId);
+        if (alert) selectAlert(alert.alertId);
+      });
+
+      // 房间2: 8床，两行四列
+      const room2Data = generateBedData('ICU-ROOM-2', 8, chart2);
+      chart2.setOption({
+        tooltip: {
+          trigger: 'item',
+          formatter: function(params) {
+            const bed = params.data;
+            const alert = findAlertByBedId(bed.bedId);
+            if (!alert) return `<b>${bed.bedId}</b><br/>状态: 正常`;
+            return `<b>${bed.bedId}</b><br/>级别: ${getLevelText(alert.alertLevel)}<br/>状态: ${getStatusText(alert.status)}<br/>内容: ${alert.alertContent}`;
+          }
+        },
+        series: [{
+          type: 'scatter',
+          symbol: 'roundRect',
+          symbolSize: [70, 50],
+          data: room2Data,
+          label: {
+            show: true,
+            position: 'inside',
+            formatter: '{b}',
+            color: '#fff',
+            fontSize: 14,
+            fontWeight: 'bold'
+          },
+          itemStyle: {
+            color: function(params) { return params.data.color; },
+            borderColor: '#fff',
+            borderWidth: 2,
+            shadowBlur: 10,
+            shadowColor: 'rgba(0,0,0,0.3)'
+          }
+        }],
+        grid: {
+          left: '5%',
+          right: '5%',
+          top: '5%',
+          bottom: '5%',
+          containLabel: false
+        },
+        xAxis: {
+          type: 'value',
+          min: 0,
+          max: 4,
+          show: false
+        },
+        yAxis: {
+          type: 'value',
+          min: 0,
+          max: 2,
+          show: false
+        }
+      });
+
+      chart2.on('click', function(params) {
+        const alert = findAlertByBedId(params.data.bedId);
+        if (alert) selectAlert(alert.alertId);
+      });
+
+      floorChart1 = chart1;
+      floorChart2 = chart2;
+
+      window.addEventListener('resize', () => {
+        floorChart1.resize();
+        floorChart2.resize();
+      });
+    }
+
+    function generateBedData(roomId, bedCount, chart) {
+      const data = [];
+      const bedsPerRow = Math.ceil(bedCount / 2);
+
+      for (let i = 0; i < bedCount; i++) {
+        const bedNum = String(i + 1).padStart(2, '0');
+        const bedId = `ICU-1-${bedNum}`;
+        const row = Math.floor(i / bedsPerRow);
+        const col = i % bedsPerRow;
+
+        // Find active alert for this bed
+        const alert = findActiveAlertByBedId(bedId);
+        const color = alert ? getBedColor(alert) : '#2ed573';
+
+        data.push({
+          bedId: bedId,
+          roomId: roomId,
+          value: [col, 1 - row], // flip y so row 0 is on top
+          color: color,
+          alert: alert
+        });
+      }
+      return data;
+    }
+
+    function findActiveAlertByBedId(bedId) {
+      return alerts.find(a => a.bedId === bedId && a.status !== 'RESOLVED');
+    }
+
+    function findAlertByBedId(bedId) {
+      return alerts.find(a => a.bedId === bedId && a.status !== 'RESOLVED');
+    }
+
+    function updateFloorCharts() {
+      if (floorChart1 && floorChart2) {
+        const chart1Data = generateBedData('ICU-ROOM-1', 8, floorChart1);
+        const chart2Data = generateBedData('ICU-ROOM-2', 8, floorChart2);
+
+        floorChart1.setOption({
+          series: [{
+            data: chart1Data
+          }]
+        });
+
+        floorChart2.setOption({
+          series: [{
+            data: chart2Data
+          }]
+        });
+      }
+    }
+
+    // ============ ECharts 趋势图 ============
+    function initTrendChart() {
+      const chartDom = document.getElementById('trendChart');
+      if (!chartDom) return;
+
+      trendChart = echarts.init(chartDom);
+      updateTrendChart();
+
+      window.addEventListener('resize', () => {
+        if (trendChart) trendChart.resize();
+      });
+    }
+
+    function updateTrendChart() {
+      if (!trendChart) return;
+
+      // 计算近6小时每小时的告警分布
+      const now = Date.now();
+      const sixHoursAgo = now - 6 * 60 * 60 * 1000;
+      const hourlyData = [];
+
+      for (let i = 5; i >= 0; i--) {
+        const hourStart = now - (i + 1) * 60 * 60 * 1000;
+        const hourEnd = now - i * 60 * 60 * 1000;
+        const hourLabel = new Date(hourStart).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit', hour12: false });
+
+        const hourAlerts = allAlerts.filter(a => a.timestamp >= hourStart && a.timestamp < hourEnd);
+        hourlyData.push({
+          time: hourLabel,
+          critical: hourAlerts.filter(a => a.alertLevel === 'CRITICAL').length,
+          serious: hourAlerts.filter(a => a.alertLevel === 'SERIOUS').length,
+          normal: hourAlerts.filter(a => a.alertLevel === 'NORMAL').length
+        });
+      }
+
+      const times = hourlyData.map(h => h.time);
+      const criticalData = hourlyData.map(h => h.critical);
+      const seriousData = hourlyData.map(h => h.serious);
+      const normalData = hourlyData.map(h => h.normal);
+
+      trendChart.setOption({
+        tooltip: {
+          trigger: 'axis',
+          axisPointer: { type: 'shadow' },
+          formatter: function(params) {
+            let result = params[0].axisValue + '<br/>';
+            params.forEach(p => {
+              result += `<span style="display:inline-block;margin-right:4px;border-radius:10px;width:10px;height:10px;background-color:${p.color};"></span>${p.seriesName}: ${p.value}<br/>`;
+            });
+            return result;
+          }
+        },
+        legend: {
+          show: false
+        },
+        grid: {
+          left: '3%',
+          right: '3%',
+          top: '5%',
+          bottom: '3%',
+          containLabel: true
+        },
+        xAxis: {
+          type: 'category',
+          data: times,
+          axisLabel: {
+            color: '#8ba3c7',
+            fontSize: 10,
+            interval: 0
+          },
+          axisLine: { lineStyle: { color: '#2d4a6f' } },
+          splitLine: { show: false }
+        },
+        yAxis: {
+          type: 'value',
+          axisLabel: { color: '#8ba3c7', fontSize: 10 },
+          axisLine: { show: false },
+          splitLine: { lineStyle: { color: '#2d4a6f', type: 'dashed' } }
+        },
+        series: [
+          {
+            name: '危急',
+            type: 'bar',
+            stack: 'total',
+            data: criticalData,
+            itemStyle: { color: '#ff3b3b' },
+            barMaxWidth: 20
+          },
+          {
+            name: '严重',
+            type: 'bar',
+            stack: 'total',
+            data: seriousData,
+            itemStyle: { color: '#ff9f43' },
+            barMaxWidth: 20
+          },
+          {
+            name: '普通',
+            type: 'bar',
+            stack: 'total',
+            data: normalData,
+            itemStyle: { color: '#feca57' },
+            barMaxWidth: 20
+          }
+        ]
+      });
+    }
+
+    // ============ 时钟 ============
+    function updateClock() {
+      const now = new Date();
+      document.getElementById('clock').textContent = now.toLocaleTimeString('zh-CN', { hour12: false });
+    }
+
+    // ============ 初始化 ============
+    document.addEventListener('DOMContentLoaded', () => {
+      updateClock();
+      setInterval(updateClock, 1000);
+
+      initFloorCharts();
+      initTrendChart();
+      connectWS();
+    });
+  </script>
+</body>
+</html>
